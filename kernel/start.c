@@ -6,6 +6,7 @@
 
 void main();
 void timerinit();
+static void pmpinit();
 
 // entry.S needs one stack per CPU.
 __attribute__ ((aligned (16))) char stack0[4096 * NCPU];
@@ -45,8 +46,20 @@ start()
   int id = r_mhartid();
   w_tp(id);
 
+  // allow access to all physical memory by S mode
+  pmpinit();
+
   // switch to supervisor mode and jump to main().
   asm volatile("mret");
+}
+
+// configure PMP to allow S-mode to access all physical memory.
+// Required by QEMU 5.1+, which enforces the RISC-V PMP spec.
+static void
+pmpinit()
+{
+  w_pmpaddr0((~0ULL) >> 10);
+  w_pmpcfg0(PMP_R | PMP_W | PMP_X | PMP_MATCH_NAPOT);
 }
 
 // set up to receive timer interrupts in machine mode,
